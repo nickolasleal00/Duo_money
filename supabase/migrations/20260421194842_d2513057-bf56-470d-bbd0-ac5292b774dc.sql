@@ -1,0 +1,1 @@
+ALTER FUNCTION public.update_bank_account_balance() SET search_path = public;

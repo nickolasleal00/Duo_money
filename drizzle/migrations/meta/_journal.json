@@ -1,0 +1,62 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792758556757,
+      "tag": "0000_profile_subscription_fields",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792769424438,
+      "tag": "0001_financial_tenant_ownership_isolation",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1792769634480,
+      "tag": "0002_complete_financial_scope_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795381937899,
+      "tag": "0003_seed_default_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795382098714,
+      "tag": "0004_secure_spending_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795383083965,
+      "tag": "0005_balance_only_paid_transactions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795383167712,
+      "tag": "0006_restrict_global_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795383453063,
+      "tag": "0007_admin_policies_use_user_roles",
+      "breakpoints": true
+    }
+  ]
+}

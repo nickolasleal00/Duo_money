@@ -1,0 +1,153 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* DaGrana Design System — Verde esmeralda + fundo claro
+   Inspirado em apps modernos de finanças (Mobills, NuConta).
+   Todas as cores em HSL. */
+
+@layer base {
+  :root {
+    /* Surfaces - Clean, Light Professional */
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* Brand - Modern Emerald */
+    --primary: 162 76% 30%;
+    --primary-foreground: 0 0% 100%;
+    --primary-glow: 162 76% 56%;
+
+    --secondary: 210 40% 96.1%;
+    --secondary-foreground: 222 47% 11.2%;
+
+    --muted: 210 40% 96.1%;
+    --muted-foreground: 215.4 16.3% 38%;
+
+    --accent: 210 40% 96.1%;
+    --accent-foreground: 222 47% 11.2%;
+
+    /* Semantic Finance - Fixed Contrast */
+    --income: 142 76% 30%; /* Darker green for white text */
+    --income-foreground: 0 0% 100%;
+    --income-soft: 142 70% 96%;
+
+    --expense: 0 84% 45%; /* Darker red for white text */
+    --expense-foreground: 0 0% 100%;
+    --expense-soft: 0 84% 97%;
+
+    --balance: 217 91% 40%; /* Darker blue for white text */
+    --balance-foreground: 0 0% 100%;
+    --balance-soft: 217 91% 96%;
+
+    --warning: 38 92% 50%;
+    --warning-foreground: 222 47% 11%;
+    --warning-soft: 38 92% 96%;
+
+    --destructive: 0 84% 45%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 214.3 31.8% 91.4%;
+    --input: 214.3 31.8% 91.4%;
+    --ring: 162 76% 30%;
+
+    --radius: 0.75rem;
+
+    /* Gradients & shadows */
+    --gradient-primary: linear-gradient(135deg, hsl(162 76% 30%), hsl(142 76% 35%));
+    --gradient-card: linear-gradient(160deg, hsl(162 76% 30%), hsl(162 76% 20%));
+    --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+    --shadow-fab: 0 10px 15px -3px rgb(162 76% 30% / 0.3);
+    --shadow-soft: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+
+    --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+    --sidebar-background: 0 0% 100%;
+    --sidebar-foreground: 222 47% 11%;
+    --sidebar-primary: 162 76% 30%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 210 40% 96.1%;
+    --sidebar-accent-foreground: 222 47% 11.2%;
+    --sidebar-border: 214.3 31.8% 91.4%;
+    --sidebar-ring: 162 76% 30%;
+  }
+
+  .dark {
+    /* Surfaces - Deep Dark Professional */
+    --background: 222 47% 4%;
+    --foreground: 210 40% 98%;
+
+    --card: 222 47% 7%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222 47% 7%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 162 76% 45%;
+    --primary-foreground: 222 47% 4%;
+    --primary-glow: 162 76% 60%;
+
+    --secondary: 222 47% 12%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 222 47% 12%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --accent: 222 47% 12%;
+    --accent-foreground: 210 40% 98%;
+
+    /* Semantic Finance Dark - Consistent High Contrast */
+    --income: 142 70% 50%;
+    --income-foreground: 222 47% 4%;
+    --income-soft: 142 70% 12%;
+
+    --expense: 0 84% 65%;
+    --expense-foreground: 222 47% 4%;
+    --expense-soft: 0 84% 15%;
+
+    --balance: 217 91% 65%;
+    --balance-foreground: 222 47% 4%;
+    --balance-soft: 217 91% 15%;
+
+    --warning: 48 96% 53%;
+    --warning-foreground: 222 47% 4%;
+    --warning-soft: 48 96% 12%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 222 47% 4%;
+
+    --border: 222 47% 15%;
+    --input: 222 47% 15%;
+    --ring: 162 76% 45%;
+
+    --gradient-primary: linear-gradient(135deg, hsl(162 76% 45%), hsl(142 76% 50%));
+    --gradient-card: linear-gradient(160deg, hsl(162 76% 35%), hsl(162 76% 25%));
+    --shadow-card: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
+    --shadow-fab: 0 10px 15px -3px rgb(0 0 0 / 0.5);
+    --shadow-soft: 0 10px 15px -3px rgb(0 0 0 / 0.3);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased transition-colors duration-300;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+@layer utilities {
+  .gradient-primary { background: var(--gradient-primary); }
+  .gradient-card { background: var(--gradient-card); }
+  .shadow-card { box-shadow: var(--shadow-card); }
+  .shadow-fab { box-shadow: var(--shadow-fab); }
+  .shadow-soft { box-shadow: var(--shadow-soft); }
+  .transition-smooth { transition: var(--transition-smooth); }
+}

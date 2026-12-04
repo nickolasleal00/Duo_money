@@ -1,0 +1,16 @@
+ALTER FUNCTION public.initialize_new_profile() SET search_path = public;
+ALTER FUNCTION public.ensure_profile_has_household() SET search_path = public;
+DROP POLICY IF EXISTS user_reports_household_access ON public.user_reports;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.user_reports TO authenticated;
+GRANT ALL ON public.user_reports TO service_role;
+CREATE POLICY reports_read ON public.user_reports FOR SELECT TO authenticated USING(public.finance_scope_access(user_id,household_id,business_id));
+CREATE POLICY reports_insert ON public.user_reports FOR INSERT TO authenticated WITH CHECK(user_id=auth.uid() AND public.finance_scope_access(user_id,household_id,business_id));
+CREATE POLICY reports_update ON public.user_reports FOR UPDATE TO authenticated USING(public.finance_scope_access(user_id,household_id,business_id)) WITH CHECK(public.finance_scope_access(user_id,household_id,business_id));
+CREATE POLICY reports_delete ON public.user_reports FOR DELETE TO authenticated USING(public.finance_scope_access(user_id,household_id,business_id));
+CREATE TRIGGER zz_validate_finance_links BEFORE INSERT OR UPDATE ON public.user_reports FOR EACH ROW EXECUTE FUNCTION public.validate_finance_links();
+CREATE OR REPLACE FUNCTION public.protect_business_identity() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NEW.household_id IS DISTINCT FROM OLD.household_id OR NEW.created_by IS DISTINCT FROM OLD.created_by THEN RAISE EXCEPTION 'Não é permitido transferir uma empresa entre perfis'; END IF; RETURN NEW; END $$;
+REVOKE ALL ON FUNCTION public.protect_business_identity() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER protect_business_identity BEFORE UPDATE ON public.businesses FOR EACH ROW EXECUTE FUNCTION public.protect_business_identity();
+CREATE OR REPLACE FUNCTION public.validate_transaction_tag_owner() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF NOT EXISTS (SELECT 1 FROM public.tags g JOIN public.transactions t ON t.id=NEW.transaction_id WHERE g.id=NEW.tag_id AND g.user_id=t.user_id) THEN RAISE EXCEPTION 'Tag de outro usuário'; END IF; RETURN NEW; END $$;
+REVOKE ALL ON FUNCTION public.validate_transaction_tag_owner() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER validate_transaction_tag_owner BEFORE INSERT OR UPDATE ON public.transaction_tags FOR EACH ROW EXECUTE FUNCTION public.validate_transaction_tag_owner();

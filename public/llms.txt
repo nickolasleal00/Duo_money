@@ -1,0 +1,8 @@
+# Da Grana
+
+> Da Grana é um app de gestão financeira para casais e indivíduos: registre gastos em segundos, controle orçamentos, importe faturas de cartão automaticamente e acompanhe sua vida financeira com inteligência.
+
+## Pages
+
+- [Home](/): Visão geral do produto e acesso ao app.
+- [Entrar / Criar conta](/auth): Login e cadastro de novos usuários.

@@ -1,0 +1,1 @@
+ALTER FUNCTION public.promote_to_admin(target_email TEXT) SET search_path = public;
