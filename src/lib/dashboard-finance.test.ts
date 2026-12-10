@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardFinance, isRealized } from "./dashboard-finance";
+import { budgetUsage, dashboardFinance, isRealized } from "./dashboard-finance";
 
 const now = new Date("2026-11-22T12:00:00");
 const entry = (type: "income" | "expense", amount: number, date: string, status = "pendente", paid_at: string | null = null) => ({ type, amount, date, status, paid_at });
@@ -43,5 +43,28 @@ describe("dashboard: somente valores efetivados", () => {
   });
   it("próximo mês respeita a virada do ano", () => {
     expect(dashboardFinance([entry("income", 99, "2027-01-01")], 0, new Date("2026-12-22T12:00:00")).nextIncome).toBe(99);
+  });
+});
+describe("dashboard: uso do orçamento", () => {
+  const tx = (amount: number, category_id: string | null, type: "income" | "expense" = "expense") => ({ type, amount, category_id });
+
+  it("sem orçamento definido retorna null em vez de inventar um progresso", () => {
+    expect(budgetUsage([], [tx(100, "mercado")])).toBeNull();
+    expect(budgetUsage([{ category_id: "mercado", amount: 0 }], [tx(100, "mercado")])).toBeNull();
+  });
+
+  it("soma só despesas das categorias com limite", () => {
+    const usage = budgetUsage(
+      [{ category_id: "mercado", amount: 500 }, { category_id: "lazer", amount: 500 }],
+      [tx(300, "mercado"), tx(100, "lazer"), tx(999, "aluguel"), tx(50, null), tx(2000, "mercado", "income")],
+    );
+    expect(usage).toEqual({ spent: 400, limit: 1000, remaining: 600, percent: 40, overBudget: false });
+  });
+
+  it("marca quando o gasto passa do limite", () => {
+    const usage = budgetUsage([{ category_id: "mercado", amount: 200 }], [tx(250, "mercado")]);
+    expect(usage?.overBudget).toBe(true);
+    expect(usage?.percent).toBe(125);
+    expect(usage?.remaining).toBe(-50);
   });
 });

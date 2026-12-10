@@ -1,4 +1,4 @@
-import { Home, ListOrdered, Wallet, CreditCard, BarChart3, Settings, Plus, X, Target, ChevronLeft, ChevronRight, Bell, Calendar, ShieldCheck, FileText, Building2, Upload } from "lucide-react";
+import { Home, ListOrdered, Repeat, Wallet, CreditCard, BarChart3, Settings, Plus, X, Target, ChevronLeft, ChevronRight, Bell, Calendar, ShieldCheck, FileText, Building2, Upload } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -21,7 +21,7 @@ const menuGroups = [
       { to: "/contas", icon: Wallet, label: "Contas" },
       { to: "/cartoes", icon: CreditCard, label: "Cartões" },
       { to: "/cartoes/historico", icon: FileText, label: "Histórico de Faturas" },
-      { to: "/recorrencias", icon: ListOrdered, label: "Recorrências" },
+      { to: "/recorrencias", icon: Repeat, label: "Recorrências" },
       { to: "/empresas", icon: Building2, label: "Empresas (PJ)" },
     ]
   },
@@ -56,7 +56,7 @@ export const Sidebar = ({
   onToggleCollapse, 
   onClose 
 }: SidebarProps) => {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
   
   const isAdmin = profile?.role === "admin";
   
@@ -159,8 +159,8 @@ export const Sidebar = ({
                               onClick={onClose}
                               className={({ isActive }) => cn(
                                 "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative overflow-hidden",
-                                isActive 
-                                  ? "bg-primary/5 text-primary" 
+                                isActive
+                                  ? "bg-primary/10 text-primary"
                                   : "text-muted-foreground/80 hover:bg-muted/50 hover:text-foreground",
                                 isCollapsed && !isOpen ? "justify-center px-0 w-10 mx-auto" : "mx-1"
                               )}
@@ -168,8 +168,8 @@ export const Sidebar = ({
                               {({ isActive }) => (
                                 <>
                                   <item.icon className={cn(
-                                    "w-[18px] h-[18px] transition-all duration-300 shrink-0",
-                                    isActive ? "text-primary stroke-[2.5px]" : "group-hover:text-foreground"
+                                    "w-[18px] h-[18px] transition-colors duration-200 shrink-0",
+                                    !isActive && "group-hover:text-foreground"
                                   )} />
                                   {(!isCollapsed || isOpen) && (
                                     <span className={cn(
@@ -179,7 +179,7 @@ export const Sidebar = ({
                                       {item.label}
                                     </span>
                                   )}
-                                  {isActive && (
+                                  {isActive && (!isCollapsed || isOpen) && (
                                     <div className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-primary rounded-r-full" />
                                   )}
                                 </>
@@ -215,7 +215,7 @@ export const Sidebar = ({
                           className={({ isActive }) => cn(
                             "flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group relative overflow-hidden",
                             isActive 
-                              ? "bg-primary/5 text-primary" 
+                              ? "bg-primary/10 text-primary" 
                               : "text-muted-foreground/80 hover:bg-muted/50 hover:text-foreground",
                             isCollapsed && !isOpen ? "justify-center px-0 w-10 mx-auto" : "mx-1"
                           )}
@@ -241,22 +241,12 @@ export const Sidebar = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-bold truncate leading-tight">{profile.full_name}</p>
-                  <p className="text-xs text-muted-foreground truncate leading-tight">Plano Premium</p>
+                  <p className="text-xs text-muted-foreground truncate leading-tight">{user?.email}</p>
                 </div>
               </div>
             </div>
           )}
 
-          {(!isCollapsed || isOpen) && (
-            <div className="mt-auto p-4 animate-in fade-in duration-700">
-              <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-2xl p-4 border border-primary/5">
-                <p className="text-[10px] font-bold text-primary uppercase tracking-widest mb-1.5 opacity-70">Insights</p>
-                <p className="text-xs font-medium leading-relaxed text-foreground/80">
-                  Sua economia aumentou <span className="text-emerald-500 font-bold">12%</span> em relação ao mês passado! 🚀
-                </p>
-              </div>
-            </div>
-          )}
         </div>
       </aside>
     </>

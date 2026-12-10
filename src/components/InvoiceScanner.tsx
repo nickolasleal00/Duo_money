@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { prepareInvoiceFile, validateInvoiceFile, friendlyInvoiceError } from "@/lib/invoice-file";
 import { useActiveScope } from "@/hooks/useActiveScope";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCategories } from "@/hooks/useFinanceData";
 import { InvoiceReviewDialog } from "./InvoiceReviewDialog";
 
 export const InvoiceScanner = () => {
@@ -27,6 +28,7 @@ export const InvoiceScanner = () => {
   
   const { businessId, ready } = useActiveScope();
   const { user, profile } = useAuth();
+  const { data: categories = [] } = useCategories();
 
   const abortRef = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
@@ -77,7 +79,7 @@ export const InvoiceScanner = () => {
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/process-invoice`, {
         method: "POST", signal: abort.signal,
         headers: { "Content-Type": "application/json", apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY, Authorization: `Bearer ${sessionData.session.access_token}` },
-        body: JSON.stringify({ pages, uploadId: record.id }),
+        body: JSON.stringify({ pages, uploadId: record.id, categories: categories.filter(c => c.type === "expense").map(c => c.name).slice(0, 100) }),
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);

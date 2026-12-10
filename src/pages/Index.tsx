@@ -1,8 +1,9 @@
 import { useMemo } from "react";
-import { useTransactions, useCategories, useCreditCards, useAccounts } from "@/hooks/useFinanceData";
+import { Link } from "react-router-dom";
+import { useTransactions, useCategories, useCreditCards, useAccounts, useBudgets } from "@/hooks/useFinanceData";
 import { useTrips } from "@/hooks/useTagsAndTrips";
 import { formatCurrency, formatMonth } from "@/lib/format";
-import { dashboardFinance } from "@/lib/dashboard-finance";
+import { budgetUsage, dashboardFinance } from "@/lib/dashboard-finance";
 import { transactionOwner } from "@/lib/finance-isolation";
 import { useActiveScope } from "@/hooks/useActiveScope";
 import { Wallet, TrendingUp, TrendingDown, CreditCard, AlertTriangle, MessageSquare, Clock, AlertCircle, Plane } from "lucide-react";
@@ -24,11 +25,15 @@ const Index = () => {
   const { data: cards = [] } = useCreditCards();
   const { data: accounts = [] } = useAccounts();
   const { data: trips = [] } = useTrips();
+  const { data: budgets = [] } = useBudgets(now.getMonth() + 1, now.getFullYear());
   const initialBalance = accounts
     .filter(a => businessId || scope === "casal" || transactionOwner(a.owner_type) === scope)
     .reduce((s, a) => s + a.initial_balance, 0);
   const finance = dashboardFinance(tx, initialBalance, now);
   const { realized, realizedMonth, income, expense, pendingExpense, balance } = finance;
+
+  const budget = useMemo(() => budgetUsage(budgets, realizedMonth), [budgets, realizedMonth]);
+  const monthResult = income - expense;
 
   const unpaidTx = useMemo(() => tx.filter(t => t.type === "expense" && t.status !== "pago"), [tx]);
   const overdueTx = useMemo(() => unpaidTx.filter(t => new Date(t.date + "T00:00:00") < new Date(new Date().setHours(0,0,0,0))), [unpaidTx]);
@@ -251,7 +256,7 @@ const Index = () => {
         <Card className="lg:col-span-2 p-4 sm:p-6 border-0 bg-card shadow-soft">
           <div className="flex items-center justify-between mb-4 sm:mb-6">
             <h3 className="text-lg font-bold">Últimas Transações</h3>
-            <button className="text-xs font-bold text-primary hover:underline uppercase tracking-wider">Ver Tudo</button>
+            <Link to="/transacoes" className="text-xs font-bold text-primary hover:underline uppercase tracking-wider">Ver Tudo</Link>
           </div>
           <div className="space-y-3 sm:space-y-4">
             {realizedMonth.slice(0, 5).map((t) => (
@@ -278,18 +283,48 @@ const Index = () => {
 
         <Card className="p-6 border-0 bg-primary text-primary-foreground shadow-lg shadow-primary/20 flex flex-col justify-between">
           <div>
-            <h3 className="text-lg font-bold mb-2">Resumo da Poupança</h3>
-            <p className="text-sm">Você economizou {formatCurrency(income - expense > 0 ? income - expense : 0)} este mês. Continue assim!</p>
+            <h3 className="text-lg font-bold mb-2">Resumo do Mês</h3>
+            <p className="text-sm">
+              {monthResult > 0
+                ? <>Você economizou <span className="font-bold">{formatCurrency(monthResult)}</span> este mês. Continue assim!</>
+                : monthResult < 0
+                  ? <>Você gastou <span className="font-bold">{formatCurrency(-monthResult)}</span> a mais do que recebeu este mês.</>
+                  : "Ainda não há receitas e despesas pagas suficientes para um resumo do mês."}
+            </p>
           </div>
-          <div className="mt-8">
-            <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-2">
-              <span>Progresso da Meta</span>
-              <span>65%</span>
+          {budget ? (
+            <div className="mt-8">
+              <div className="flex items-center justify-between text-xs font-bold uppercase tracking-wider mb-2">
+                <span>Orçamento usado</span>
+                <span>{Math.round(budget.percent)}%</span>
+              </div>
+              <div
+                className="w-full bg-white/20 h-2 rounded-full overflow-hidden"
+                role="progressbar"
+                aria-label="Orçamento usado"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.min(100, Math.round(budget.percent))}
+              >
+                <div
+                  className={cn("h-full rounded-full transition-all", budget.overBudget ? "bg-warning" : "bg-white")}
+                  style={{ width: `${Math.min(100, budget.percent)}%` }}
+                />
+              </div>
+              <p className="text-xs mt-2 opacity-90">
+                {budget.overBudget
+                  ? `⚠ ${formatCurrency(-budget.remaining)} acima do limite de ${formatCurrency(budget.limit)}`
+                  : `${formatCurrency(budget.spent)} de ${formatCurrency(budget.limit)} · restam ${formatCurrency(budget.remaining)}`}
+              </p>
             </div>
-            <div className="w-full bg-white/20 h-2 rounded-full overflow-hidden">
-              <div className="bg-white h-full rounded-full" style={{ width: '65%' }} />
-            </div>
-          </div>
+          ) : (
+            <Link
+              to="/planejamento"
+              className="mt-8 text-xs font-bold uppercase tracking-wider underline underline-offset-4 hover:opacity-80"
+            >
+              Defina limites de gasto no Planejamento →
+            </Link>
+          )}
         </Card>
       </section>
     </div>

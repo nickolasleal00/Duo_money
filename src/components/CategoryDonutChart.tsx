@@ -14,7 +14,22 @@ interface CategoryDonutChartProps {
   total: number;
 }
 
+// Espaço útil dentro do furo do donut (diâmetro interno 136px, com margem).
+const CENTER_LABEL_MAX_WIDTH = 112;
+const CENTER_LABEL_MAX_FONT = 20;
+const CENTER_LABEL_MIN_FONT = 11;
+
+// Reduz a fonte conforme o valor cresce, para nunca encostar no anel.
+// Em fonte bold, cada caractere ocupa ~0,6em.
+const centerLabelFontSize = (text: string) =>
+  Math.max(
+    CENTER_LABEL_MIN_FONT,
+    Math.min(CENTER_LABEL_MAX_FONT, CENTER_LABEL_MAX_WIDTH / (text.length * 0.6)),
+  );
+
 export const CategoryDonutChart = ({ title, data, total }: CategoryDonutChartProps) => {
+  const totalLabel = formatCurrency(total);
+
   return (
     <Card className="p-6 border-0 bg-card shadow-soft h-full">
       <h3 className="text-lg font-bold mb-6">{title}</h3>
@@ -25,15 +40,15 @@ export const CategoryDonutChart = ({ title, data, total }: CategoryDonutChartPro
         </div>
       ) : (
         <div className="flex flex-col md:flex-row items-center gap-8">
-          <div className="relative w-48 h-48 shrink-0">
+          <div className="relative w-52 h-52 shrink-0">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={data}
                   cx="50%"
                   cy="50%"
-                  innerRadius={60}
-                  outerRadius={80}
+                  innerRadius={68}
+                  outerRadius={90}
                   paddingAngle={5}
                   dataKey="value"
                   animationBegin={0}
@@ -56,7 +71,13 @@ export const CategoryDonutChart = ({ title, data, total }: CategoryDonutChartPro
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total</span>
-              <span className="text-xl font-bold">{formatCurrency(total)}</span>
+              <span
+                className="font-bold leading-tight whitespace-nowrap tabular-nums"
+                style={{ fontSize: `${centerLabelFontSize(totalLabel)}px` }}
+                title={totalLabel}
+              >
+                {totalLabel}
+              </span>
             </div>
           </div>
 

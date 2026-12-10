@@ -39,3 +39,22 @@ export function dashboardFinance<T extends DashboardTransaction>(transactions: T
     nextMonthDate,
   };
 }
+
+type BudgetLimit = { category_id: string; amount: number };
+type CategorizedTransaction = { type: "income" | "expense"; amount: number; category_id?: string | null };
+
+/**
+ * Quanto do orçamento do mês já foi gasto, considerando só as categorias com limite.
+ * Recebe `realizedMonth` para seguir a mesma regra de realização do restante do dashboard.
+ */
+export function budgetUsage(budgets: BudgetLimit[], realizedMonth: CategorizedTransaction[]) {
+  const limits = budgets.filter(b => Number(b.amount) > 0);
+  const limit = limits.reduce((s, b) => s + Number(b.amount), 0);
+  if (limit <= 0) return null;
+  const budgeted = new Set(limits.map(b => b.category_id));
+  const spent = realizedMonth
+    .filter(t => t.type === "expense" && t.category_id && budgeted.has(t.category_id))
+    .reduce((s, t) => s + Number(t.amount), 0);
+  const percent = (spent / limit) * 100;
+  return { spent, limit, remaining: limit - spent, percent, overBudget: spent > limit };
+}

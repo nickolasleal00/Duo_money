@@ -13,7 +13,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { TrendingUp, TrendingDown, Loader2, CalendarDays, CreditCard as CardIcon, Repeat, Sparkles, X, Tag as TagIcon, Plane } from "lucide-react";
 import { paymentLabel } from "@/lib/format";
-import { ReceiptScanner } from "./ReceiptScanner";
+import { ReceiptScanner, type ExtractedReceipt } from "./ReceiptScanner";
+import { RECEIPTS_BUCKET, RECEIPT_SIGNED_URL_SECONDS, receiptPathFromValue } from "@/lib/receipts";
 import { useTags, useTrips } from "@/hooks/useTagsAndTrips";
 import { transactionOwner } from "@/lib/finance-isolation";
 import { useActiveScope } from "@/hooks/useActiveScope";
@@ -65,24 +66,44 @@ export const TransactionDialog = ({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [busy, setBusy] = useState(false);
   const [confidence, setConfidence] = useState<number | null>(null);
-  const [receiptUrl, setReceiptUrl] = useState<string | null>(null);
+  // Caminho no bucket privado (salvo em transactions.receipt_url) e link temporário para exibir.
+  const [receiptPath, setReceiptPath] = useState<string | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [receiptUnavailable, setReceiptUnavailable] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tripId, setTripId] = useState<string>("");
   const [isTrip, setIsTrip] = useState(false);
 
-  const handleExtractedData = (data: { amount: number; date: string; description: string; category_id: string; confidence: number; receipt_url?: string }) => {
+  const handleExtractedData = (data: ExtractedReceipt) => {
     setAmount(data.amount.toString().replace(".", ","));
     setDate(data.date);
     setDescription(data.description);
     setCategoryId(data.category_id);
     setConfidence(data.confidence);
-    setReceiptUrl(data.receipt_url || null);
+    setReceiptPath(data.receipt_path || null);
+    setReceiptPreview(data.receipt_path ? data.receipt_preview || null : null);
+    setReceiptUnavailable(false);
     setType("expense");
     
     if (data.confidence < 0.7) {
       toast.info("A IA extraiu os dados, mas recomenda-se uma revisão cuidadosa.");
     }
   };
+
+  // O bucket é privado: gera um link temporário para mostrar comprovantes já salvos.
+  useEffect(() => {
+    if (!open || !receiptPath || receiptPreview) return;
+    let active = true;
+    supabase.storage
+      .from(RECEIPTS_BUCKET)
+      .createSignedUrl(receiptPath, RECEIPT_SIGNED_URL_SECONDS)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data?.signedUrl) setReceiptUnavailable(true);
+        else setReceiptPreview(data.signedUrl);
+      });
+    return () => { active = false; };
+  }, [open, receiptPath, receiptPreview]);
 
   useEffect(() => {
     if (open) {
@@ -99,7 +120,9 @@ export const TransactionDialog = ({
         setInstallments(editTx.installments || 1);
         setIsRecurring(!!editTx.recurring_id);
         setConfidence(null);
-        setReceiptUrl(editTx.receipt_url || null);
+        setReceiptPath(receiptPathFromValue(editTx.receipt_url));
+        setReceiptPreview(null);
+        setReceiptUnavailable(false);
         setSelectedTags(editTx.tags || []);
         setTripId(editTx.trip_id || "");
         setIsTrip(!!editTx.trip_id);
@@ -112,7 +135,9 @@ export const TransactionDialog = ({
         setIsRecurring(initialIsRecurring);
         setDate((initialDate || new Date()).toISOString().slice(0, 10));
         setConfidence(null);
-        setReceiptUrl(null);
+        setReceiptPath(null);
+        setReceiptPreview(null);
+        setReceiptUnavailable(false);
         setSelectedTags([]);
         setTripId("");
         setIsTrip(false);
@@ -300,7 +325,7 @@ export const TransactionDialog = ({
           ...transactionData,
           installments: 1,
           installment_number: 1,
-          receipt_url: receiptUrl,
+          receipt_url: receiptPath,
           status: initialStatus(date, isCard),
           paid_at: initialStatus(date, isCard) === "pago" ? new Date().toISOString() : null,
         }).select().single();
@@ -338,17 +363,27 @@ export const TransactionDialog = ({
         </DialogHeader>
 
         <div className="space-y-4">
-          {!receiptUrl ? (
+          {!receiptPath ? (
             <ReceiptScanner onDataExtracted={handleExtractedData} />
           ) : (
             <div className="relative group">
-              <img 
-                src={receiptUrl} 
-                alt="Nota Fiscal" 
-                className="w-full h-32 object-cover rounded-xl border border-primary/20" 
-              />
+              {receiptPreview ? (
+                <a href={receiptPreview.startsWith("data:") ? undefined : receiptPreview} target="_blank" rel="noreferrer">
+                  <img 
+                    src={receiptPreview} 
+                    alt="Nota Fiscal" 
+                    className="w-full h-32 object-cover rounded-xl border border-primary/20" 
+                  />
+                </a>
+              ) : (
+                <div className="w-full h-32 rounded-xl border border-primary/20 bg-muted/40 flex items-center justify-center text-xs text-muted-foreground">
+                  {receiptUnavailable ? "Comprovante indisponível" : <Loader2 className="w-4 h-4 animate-spin" />}
+                </div>
+              )}
               <button 
-                onClick={() => setReceiptUrl(null)}
+                type="button"
+                aria-label="Remover comprovante"
+                onClick={() => { setReceiptPath(null); setReceiptPreview(null); setReceiptUnavailable(false); }}
                 className="absolute top-2 right-2 p-1.5 bg-background/80 backdrop-blur-sm rounded-full shadow-sm hover:bg-destructive hover:text-destructive-foreground transition-colors"
               >
                 <X className="w-4 h-4" />
@@ -503,7 +538,7 @@ export const TransactionDialog = ({
                   const { data, error } = await supabase.from("tags").insert({
                     user_id: user?.id,
                     name,
-                    color: `#${Math.floor(Math.random()*16777215).toString(16)}`
+                    color: `#${Math.floor(Math.random()*16777215).toString(16).padStart(6, "0")}`
                   }).select().single();
                   if (error) toast.error("Erro ao criar tag");
                   else {

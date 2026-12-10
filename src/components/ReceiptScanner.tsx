@@ -5,16 +5,45 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useCategories } from "@/hooks/useFinanceData";
 import { useAuth } from "@/contexts/AuthContext";
+import { prepareInvoiceFile } from "@/lib/invoice-file";
+import { RECEIPTS_BUCKET, RECEIPT_IMAGE_TYPES, base64ToBlob, validateReceiptFile } from "@/lib/receipts";
+
+export interface ExtractedReceipt {
+  amount: number;
+  date: string;
+  description: string;
+  category_id: string;
+  confidence: number;
+  /** Caminho do arquivo no bucket privado (não é um link público). */
+  receipt_path?: string;
+  /** Prévia local da imagem, para exibir sem novo download. */
+  receipt_preview?: string;
+}
 
 interface ReceiptScannerProps {
-  onDataExtracted: (data: {
-    amount: number;
-    date: string;
-    description: string;
-    category_id: string;
-    confidence: number;
-    receipt_url?: string;
-  }) => void;
+  onDataExtracted: (data: ExtractedReceipt) => void;
+}
+
+interface ReceiptResponse {
+  amount: number;
+  date: string | null;
+  vendor: string;
+  category: string | null;
+  confidence: number;
+}
+
+// supabase.functions.invoke esconde o corpo do erro; lemos a mensagem amigável da function.
+async function functionErrorMessage(error: unknown): Promise<string> {
+  const context = (error as { context?: Response })?.context;
+  if (context && typeof context.json === "function") {
+    try {
+      const body = await context.json();
+      if (typeof body?.error === "string") return body.error;
+    } catch { /* corpo não é JSON */ }
+  }
+  const message = error instanceof Error ? error.message : "";
+  if (/failed to fetch|failed to send|network/i.test(message)) return "Sem conexão. Verifique a internet e tente de novo.";
+  return "Não foi possível ler a nota. Tente uma foto mais nítida.";
 }
 
 export const ReceiptScanner = ({ onDataExtracted }: ReceiptScannerProps) => {
@@ -24,80 +53,56 @@ export const ReceiptScanner = ({ onDataExtracted }: ReceiptScannerProps) => {
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (!user) return;
-
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("Imagem muito grande. Tente uma foto com menos de 5MB.");
-      return;
-    }
+    e.target.value = "";
+    if (!file || !user) return;
 
     setIsProcessing(true);
     const toastId = toast.loading("A IA está lendo sua nota...");
 
     try {
-      // 1. Upload to Storage (Optional but good for record keeping)
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${user.id}/${crypto.randomUUID()}.${fileExt}`;
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('receipts')
-        .upload(fileName, file);
+      validateReceiptFile(file);
+      // Redimensiona para JPEG (até 1600px). Isso também remove metadados da foto, como localização GPS.
+      const [image] = await prepareInvoiceFile(file, new AbortController().signal, () => {});
 
-      if (uploadError) console.error("Upload error:", uploadError);
-      
-      const { data: { publicUrl } } = supabase.storage
-        .from('receipts')
-        .getPublicUrl(fileName);
+      const expenseCategories = categories.filter(c => c.type === "expense");
+      const path = `${user.id}/${crypto.randomUUID()}.jpg`;
 
-      // 2. Convert to base64 for Edge Function (GPT-4o requirement)
-      const reader = new FileReader();
-      const base64Promise = new Promise<string>((resolve, reject) => {
-        reader.onload = () => {
-          const result = reader.result as string;
-          const base64 = result.split(",")[1];
-          resolve(base64);
-        };
-        reader.onerror = reject;
-      });
-      reader.readAsDataURL(file);
-      const base64 = await base64Promise;
+      const [reading, upload] = await Promise.all([
+        supabase.functions.invoke<ReceiptResponse>("process-receipt", {
+          body: { image, categories: expenseCategories.map(c => c.name) },
+        }),
+        supabase.storage.from(RECEIPTS_BUCKET).upload(path, base64ToBlob(image.data, image.mimeType), {
+          contentType: image.mimeType,
+        }),
+      ]);
 
-      // 3. Call Edge Function
-      const expenseCats = categories.filter(c => c.type === 'expense').map(c => c.name);
-      
-      const { data, error } = await supabase.functions.invoke("process-receipt", {
-        body: { image: base64, categories: expenseCats },
-      });
-
-      if (error) {
-        if (error.message?.includes('OPENAI_API_KEY')) {
-          throw new Error("Configuração necessária: Adicione a OPENAI_API_KEY nas Secrets do Supabase.");
-        }
-        throw error;
+      if (reading.error || !reading.data) {
+        if (!upload.error) void supabase.storage.from(RECEIPTS_BUCKET).remove([path]);
+        throw new Error(await functionErrorMessage(reading.error));
       }
 
-      if (!data) throw new Error("Não foi possível extrair dados da imagem.");
+      const data = reading.data;
+      const matchedCategory = expenseCategories.find(c => c.name === data.category);
 
-      const matchedCat = categories.find(c => 
-        c.name.toLowerCase() === data.category?.toLowerCase() && c.type === 'expense'
-      );
-      
       onDataExtracted({
-        amount: data.amount || 0,
+        amount: data.amount,
         date: data.date || new Date().toISOString().slice(0, 10),
-        description: data.vendor || "",
-        category_id: matchedCat?.id || categories.find(c => c.type === 'expense')?.id || "",
-        confidence: data.confidence || 0,
-        receipt_url: publicUrl,
+        description: data.vendor,
+        category_id: matchedCategory?.id || expenseCategories[0]?.id || "",
+        confidence: data.confidence,
+        receipt_path: upload.error ? undefined : path,
+        receipt_preview: `data:${image.mimeType};base64,${image.data}`,
       });
 
-      toast.success("Pronto! Verifique os dados abaixo.", { id: toastId });
-    } catch (err: any) {
-      console.error("Scanner Error:", err);
-      toast.error(err.message || "Erro ao processar imagem.", { id: toastId });
+      if (upload.error) {
+        toast.warning("Dados lidos, mas não foi possível anexar a foto da nota.", { id: toastId });
+      } else {
+        toast.success("Pronto! Verifique os dados abaixo.", { id: toastId });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Erro ao processar imagem.", { id: toastId });
     } finally {
       setIsProcessing(false);
-      e.target.value = "";
     }
   };
 
@@ -106,7 +111,7 @@ export const ReceiptScanner = ({ onDataExtracted }: ReceiptScannerProps) => {
       <input
         type="file"
         id="receipt-upload"
-        accept="image/*"
+        accept={RECEIPT_IMAGE_TYPES.join(",")}
         capture="environment"
         className="hidden"
         onChange={handleFileChange}
